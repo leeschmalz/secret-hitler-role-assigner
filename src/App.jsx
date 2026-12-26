@@ -1,55 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import DevPanel from './DevPanel'
 
-const Dropdown = ({ value, onChange, options, disabled, placeholder = 'Select...' }) => {
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef(null)
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  const selectedLabel = options.find((opt) => opt.value === value)?.label || placeholder
-
-  return (
-    <div className={`dropdown ${disabled ? 'disabled' : ''}`} ref={dropdownRef}>
-      <button
-        type="button"
-        className="dropdown-trigger"
-        onClick={() => !disabled && setIsOpen(!isOpen)}
-        disabled={disabled}
-      >
-        <span className="dropdown-value">{selectedLabel}</span>
-        <span className="dropdown-arrow">{isOpen ? '▲' : '▼'}</span>
-      </button>
-      {isOpen && (
-        <ul className="dropdown-menu">
-          {options.map((opt) => (
-            <li key={opt.value}>
-              <button
-                type="button"
-                className={`dropdown-option ${opt.value === value ? 'selected' : ''}`}
-                onClick={() => {
-                  onChange(opt.value)
-                  setIsOpen(false)
-                }}
-              >
-                {opt.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 const MIN_PLAYERS = 5
 const MAX_PLAYERS = 10
 const GAME_ID_RE = /^[a-z]{5}$/
@@ -208,88 +159,154 @@ const clearStoredPlayer = (gameId) => {
 
 const TEAM_NAMES = { liberal: 'Liberals', fascist: 'Fascists' }
 
-const PlayerList = ({ players, playerName, onRemove, busy }) => {
-  const [confirming, setConfirming] = useState('')
+const Dialog = ({ title, body, confirmLabel, danger, onConfirm, onClose }) => {
+  const ref = useRef(null)
+
+  useEffect(() => {
+    const element = ref.current
+    element.showModal()
+    return () => element.close()
+  }, [])
 
   return (
-    <ul className="player-list">
-      {players.map((name) => (
-        <li key={name} className={name === playerName ? 'you' : ''}>
-          <span className="player-list-name">
-            {confirming === name ? `Remove ${name}?` : name}
-          </span>
-          {confirming === name ? (
-            <>
-              <button
-                className="list-btn danger"
-                type="button"
-                onClick={async () => {
-                  await onRemove(name)
-                  setConfirming('')
-                }}
-                disabled={busy}
-              >
-                Remove
-              </button>
-              <button
-                className="list-btn"
-                type="button"
-                onClick={() => setConfirming('')}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </>
-          ) : (
-            <>
-              {name === playerName ? <span className="you-badge">you</span> : null}
-              {onRemove ? (
-                <button
-                  className="list-btn"
-                  type="button"
-                  aria-label={`Remove ${name}`}
-                  onClick={() => setConfirming(name)}
-                >
-                  ✕
-                </button>
-              ) : null}
-            </>
-          )}
-        </li>
-      ))}
-    </ul>
+    <dialog
+      ref={ref}
+      aria-labelledby="dialog-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+      onClick={(event) => event.target === ref.current && onClose()}
+    >
+      <div className="dialog-content">
+        <h2 id="dialog-title">{title}</h2>
+        {body ? <p>{body}</p> : null}
+        <div className="dialog-actions">
+          <button className="btn secondary" type="button" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            className={`btn ${danger ? 'danger' : ''}`}
+            type="button"
+            onClick={() => {
+              onClose()
+              onConfirm()
+            }}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </dialog>
   )
 }
 
-const Standings = ({ title, records, playerName }) => (
+const Header = ({ gameId, detail, navigate }) => (
+  <header className="header">
+    <button className="link" type="button" onClick={() => navigate('/')}>
+      Home
+    </button>
+    <h1 className="code">{gameId}</h1>
+    <span className="header-detail">{detail}</span>
+  </header>
+)
+
+const PlayerList = ({ players, playerName, onRemove }) => (
   <section className="card">
-    <h2>{title}</h2>
-    <table className="standings">
-      <thead>
-        <tr>
-          <th scope="col">Player</th>
-          <th scope="col">Wins</th>
-          <th scope="col">Losses</th>
-        </tr>
-      </thead>
-      <tbody>
-        {records.map(({ name, wins, losses, left }) => (
-          <tr key={name} className={name === playerName ? 'you' : ''}>
-            <td>
-              {name}
-              {left ? <span className="left-label"> (left)</span> : null}
-            </td>
-            <td>{wins}</td>
-            <td>{losses}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <h2>Players ({players.length})</h2>
+    <ul className="list">
+      {players.map((name) => (
+        <li key={name}>
+          <span className="name">
+            {name}
+            {name === playerName ? <span className="muted"> (you)</span> : null}
+          </span>
+          {onRemove ? (
+            <button
+              className="link"
+              type="button"
+              aria-label={`Remove ${name}`}
+              onClick={() => onRemove(name)}
+            >
+              Remove
+            </button>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   </section>
 )
 
+const Standings = ({ title = 'Standings', records, playerName }) =>
+  records.length ? (
+    <section className="card">
+      <h2>{title}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col">Wins</th>
+            <th scope="col">Losses</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map(({ name, wins, losses, left }) => (
+            <tr key={name} className={name === playerName ? 'you' : ''}>
+              <td>
+                {name}
+                {left ? <span className="muted"> (left)</span> : null}
+              </td>
+              <td>{wins}</td>
+              <td>{losses}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  ) : null
+
+// Splits a reveal message into the player's own role and their known teammates.
+const parseRole = (message) => {
+  const [, role = '', rest = ''] = message.match(/^You are (liberal|fascist|hitler)\.(.*)$/) || []
+  const teammates = [...rest.matchAll(/ (.+?) is (fascist|hitler)\./g)].map(([, name, team]) => ({
+    name,
+    role: team,
+  }))
+  return { role, teammates }
+}
+
+const RoleCard = ({ message, visible, onToggle }) => {
+  const { role, teammates } = parseRole(message)
+
+  return (
+    <section className={`card role ${visible ? role : ''}`}>
+      <h2>Your role</h2>
+      <div className="role-body" aria-live="polite">
+        {visible ? (
+          <>
+            <p className="role-name">{role || message || 'Loading…'}</p>
+            {teammates.length ? (
+              <ul className="teammates">
+                {teammates.map((mate) => (
+                  <li key={mate.name}>
+                    {mate.name}: <span className="capitalize">{mate.role}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <p className="role-name">Hidden</p>
+        )}
+      </div>
+      <button className="btn secondary" type="button" onClick={onToggle}>
+        {visible ? 'Hide role' : 'Show role'}
+      </button>
+    </section>
+  )
+}
+
 const Home = ({ navigate }) => {
-  const [mode, setMode] = useState('create')
   const [gameId, setGameId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -311,64 +328,42 @@ const Home = ({ navigate }) => {
     event.preventDefault()
     const cleaned = gameId.trim().toLowerCase()
     if (!GAME_ID_RE.test(cleaned)) {
-      setError('Enter a valid 5-letter game id.')
+      setError('Enter a 5-letter game code.')
       return
     }
     navigate(`/g/${cleaned}`)
   }
 
   return (
-    <div className="app">
-      <header className="hero centered">
-        <p className="eyebrow">Secret Hitler</p>
-      </header>
+    <main className="app home">
+      <h1>Secret Hitler</h1>
 
-      <div className="mode-toggle">
-        <button
-          className={`mode-btn ${mode === 'create' ? 'active' : ''}`}
-          type="button"
-          onClick={() => { setMode('create'); setError('') }}
-        >
-          Create
+      <section className="card stack">
+        <button className="btn" type="button" onClick={handleCreate} disabled={busy}>
+          {busy ? 'Creating…' : 'Create game'}
         </button>
-        <button
-          className={`mode-btn ${mode === 'join' ? 'active' : ''}`}
-          type="button"
-          onClick={() => { setMode('join'); setError('') }}
-        >
-          Join
-        </button>
-      </div>
-
-      {mode === 'create' ? (
-        <section className="card home-card">
-          <h2>Create game</h2>
-          <p className="muted">Start a new session and share the code with friends.</p>
-          <button className="btn large" type="button" onClick={handleCreate} disabled={busy}>
-            {busy ? 'Creating…' : 'Create game'}
+        <div className="divider">or</div>
+        <form className="stack" onSubmit={handleJoin}>
+          <label htmlFor="game-code">Game code</label>
+          <input
+            id="game-code"
+            className="code-input"
+            type="text"
+            value={gameId}
+            onChange={(event) => setGameId(event.target.value)}
+            maxLength={5}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <button className="btn secondary" type="submit">
+            Join game
           </button>
-        </section>
-      ) : (
-        <section className="card home-card">
-          <h2>Join game</h2>
-          <p className="muted">Enter a 5-letter game code to jump in.</p>
-          <form className="join-form" onSubmit={handleJoin}>
-            <input
-              type="text"
-              value={gameId}
-              onChange={(event) => setGameId(event.target.value)}
-              placeholder="e.g. kqznd"
-              aria-label="Game id"
-            />
-            <button className="btn large" type="submit">
-              Join
-            </button>
-          </form>
-        </section>
-      )}
-
-      {error ? <p className="notice">{error}</p> : null}
-    </div>
+        </form>
+        {error ? <p className="notice" role="alert">{error}</p> : null}
+      </section>
+    </main>
   )
 }
 
@@ -385,11 +380,8 @@ const Game = ({ gameId, navigate }) => {
   const [viewTarget, setViewTarget] = useState('')
   const [viewResult, setViewResult] = useState(null)
   const [justJoined, setJustJoined] = useState(false)
-  const [showAssignConfirm, setShowAssignConfirm] = useState(false)
-  const [showEndConfirm, setShowEndConfirm] = useState(false)
-  const [showPlayersConfirm, setShowPlayersConfirm] = useState(false)
-  const [pendingWinner, setPendingWinner] = useState('')
-  const [editingWinner, setEditingWinner] = useState(false)
+  const [dialog, setDialog] = useState(null)
+  const [roleVisible, setRoleVisible] = useState(false)
   const seenEventIds = useRef(new Set())
   const initialLoadDone = useRef(false)
 
@@ -403,19 +395,16 @@ const Game = ({ gameId, navigate }) => {
     setError('')
     setLoading(true)
     setJustJoined(false)
-    setShowAssignConfirm(false)
-    setShowEndConfirm(false)
+    setDialog(null)
+    setRoleVisible(false)
     seenEventIds.current = new Set()
     initialLoadDone.current = false
   }, [gameId])
 
-  // Reset open pickers and confirmations when the round or game state changes
+  // Hide the role and close any open dialog when the round or game state changes
   useEffect(() => {
-    setPendingWinner('')
-    setEditingWinner(false)
-    setShowAssignConfirm(false)
-    setShowEndConfirm(false)
-    setShowPlayersConfirm(false)
+    setDialog(null)
+    setRoleVisible(false)
   }, [gameId, game?.round, game?.state])
 
   // Play ding sound when party membership is viewed
@@ -609,7 +598,7 @@ const Game = ({ gameId, navigate }) => {
     }
 
     if (!canAddPlayers) {
-      setNotice('Round in progress. Ask a player to tap Change Players so you can join.')
+      setNotice('Round in progress. Ask a player to tap Change players.')
       return
     }
 
@@ -706,14 +695,12 @@ const Game = ({ gameId, navigate }) => {
       }
     })
 
-  const recordWinner = () =>
+  const recordWinner = (winner) =>
     runAction('result', async () => {
       await request(`/api/games/${gameId}/result`, {
         method: 'POST',
-        body: JSON.stringify({ token: player.token, winner: pendingWinner, round: game.round }),
+        body: JSON.stringify({ token: player.token, winner, round: game.round }),
       })
-      setPendingWinner('')
-      setEditingWinner(false)
     })
 
   const endGame = async () => {
@@ -736,38 +723,32 @@ const Game = ({ gameId, navigate }) => {
 
   if (loading) {
     return (
-      <div className="app">
-        <p className="muted">Loading game…</p>
-      </div>
+      <main className="app">
+        <p className="muted">Loading…</p>
+      </main>
     )
   }
+
+  const noticeMessage = notice ? <p className="notice" role="alert">{notice}</p> : null
 
   // Game was ended - keep the final standings on screen
   if (error === 'Game not found.' && game?.id === gameId && game.records.length) {
     return (
-      <div className="app">
-        <header className="hero centered">
-          <p className="eyebrow">Game over</p>
-          <h1 className="game-code">{gameId}</h1>
-        </header>
+      <main className="app">
+        <Header gameId={gameId} navigate={navigate} />
         <Standings title="Final standings" records={game.records} playerName={player?.name} />
-        <footer className="footer-nav">
-          <button className="btn" type="button" onClick={() => navigate('/')}>
-            Back home
-          </button>
-        </footer>
-      </div>
+      </main>
     )
   }
 
   if (error) {
     return (
-      <div className="app">
-        <p className="notice">{error}</p>
+      <main className="app">
+        <p className="notice" role="alert">{error}</p>
         <button className="btn" type="button" onClick={() => navigate('/')}>
-          Back home
+          Home
         </button>
-      </div>
+      </main>
     )
   }
 
@@ -775,510 +756,283 @@ const Game = ({ gameId, navigate }) => {
     return null
   }
 
-  // Not joined yet - show join screen
+  // Not joined yet
   if (!player) {
-    return (
-      <div className="app">
-        <header className="hero centered">
-          <p className="eyebrow">Game id</p>
-          <h1 className="game-code">{gameId}</h1>
-          <p className="lead">Enter your name to join this game.</p>
-        </header>
+    const full = game.playerCount >= MAX_PLAYERS
+    const blocked = !canAddPlayers
+      ? 'Round in progress. Ask a player to tap Change players.'
+      : full
+        ? 'Game is full.'
+        : ''
 
-        <section className="card join-card">
-          <h2>Join game</h2>
-          <form className="join-form" onSubmit={handleJoin}>
+    return (
+      <main className="app">
+        <Header gameId={gameId} navigate={navigate} />
+        <section className="card">
+          <form className="stack" onSubmit={handleJoin}>
+            <label htmlFor="player-name">Your name</label>
             <input
+              id="player-name"
               type="text"
               value={nameInput}
               onChange={(event) => setNameInput(event.target.value)}
-              placeholder="Your name"
-              aria-label="Your name"
-              disabled={!canAddPlayers || game.playerCount >= MAX_PLAYERS}
+              maxLength={24}
+              autoComplete="given-name"
+              disabled={Boolean(blocked)}
             />
             <button
-              className="btn large"
+              className="btn"
               type="submit"
-              disabled={
-                busyAction === 'join' ||
-                !canAddPlayers ||
-                game.playerCount >= MAX_PLAYERS
-              }
+              disabled={busyAction === 'join' || Boolean(blocked)}
             >
-              {busyAction === 'join' ? 'Joining…' : 'Join'}
+              {busyAction === 'join' ? 'Joining…' : 'Join game'}
             </button>
           </form>
-          {notice ? <p className="notice">{notice}</p> : null}
-          {!canAddPlayers ? (
-            <p className="notice">Round in progress. Ask a player to tap Change Players so you can join.</p>
-          ) : game.playerCount >= MAX_PLAYERS ? (
-            <p className="notice">Game is full (10 players).</p>
-          ) : null}
+          {blocked ? <p className="notice">{blocked}</p> : noticeMessage}
         </section>
-
-        <section className="card">
-          <h2>Players ({game.playerCount})</h2>
-          {game.players.length ? (
-            <ul className="player-list">
-              {game.players.map((playerName) => (
-                <li key={playerName}>{playerName}</li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No players have joined yet.</p>
-          )}
-        </section>
-
-        {game.records.length ? (
-          <Standings title="Standings" records={game.records} playerName={player?.name} />
-        ) : null}
-
-        <footer className="footer-nav">
-          <button className="btn ghost" type="button" onClick={() => navigate('/')}>
-            ← Back
-          </button>
-        </footer>
-      </div>
+        {game.players.length ? <PlayerList players={game.players} /> : null}
+        <Standings records={game.records} />
+      </main>
     )
   }
 
-  // Joined - Waiting for players
-  if (canAddPlayers && !canStart) {
+  const uncounted = game.roundWinner
+    ? ''
+    : `Round ${game.round} has no winner recorded and won't count.`
+
+  const dialogElement = dialog ? <Dialog {...dialog} onClose={() => setDialog(null)} /> : null
+
+  const confirmEnd = () =>
+    setDialog({
+      title: 'End game?',
+      body: `This deletes the game for everyone. ${rolesReady ? uncounted : ''}`.trim(),
+      confirmLabel: 'End game',
+      danger: true,
+      onConfirm: endGame,
+    })
+
+  // Lobby
+  if (canAddPlayers) {
     return (
-      <div className="app">
-        <header className="hero centered">
-          <p className="eyebrow">Game id</p>
-          <h1 className="game-code">{gameId}</h1>
-        </header>
-
-        <section className="card waiting-card">
-          <div className="waiting-indicator">
-            <div className="spinner" />
-          </div>
-          <h2>Waiting for players</h2>
-          <p className="player-name-display">{player.name}</p>
-          <p className="muted">
-            {playersNeeded > 0
-              ? `Need ${playersNeeded} more player${playersNeeded > 1 ? 's' : ''} to start`
-              : 'Waiting for others to join…'}
-          </p>
-          <div className="player-count-display">
-            <span className="count">{game.playerCount}</span>
-            <span className="label">/ {MIN_PLAYERS}-{MAX_PLAYERS} players</span>
-          </div>
-        </section>
-
-        <section className="card">
-          <h2>Players</h2>
-          <p className="muted list-hint">To add someone, have them join with code {gameId.toUpperCase()}.</p>
-          <PlayerList players={game.players} playerName={player.name} onRemove={removePlayer} busy={busyAction === 'remove'} />
-        </section>
-
-        {notice ? <p className="notice">{notice}</p> : null}
-
-        {game.records.length ? (
-          <Standings title="Standings" records={game.records} playerName={player?.name} />
-        ) : null}
-
-        <footer className="footer-nav">
-          <button className="btn ghost" type="button" onClick={() => navigate('/')}>
-            ← Back
-          </button>
-        </footer>
-      </div>
+      <main className="app">
+        <Header gameId={gameId} navigate={navigate} />
+        {noticeMessage}
+        <PlayerList
+          players={game.players}
+          playerName={player.name}
+          onRemove={(name) =>
+            setDialog({
+              title: `Remove ${name}?`,
+              confirmLabel: 'Remove',
+              danger: true,
+              onConfirm: () => removePlayer(name),
+            })
+          }
+        />
+        <button
+          className="btn"
+          type="button"
+          onClick={startGame}
+          disabled={!canStart || busyAction === 'start'}
+        >
+          {playersNeeded > 0
+            ? `Waiting for ${playersNeeded} more`
+            : busyAction === 'start'
+              ? 'Starting…'
+              : 'Start game'}
+        </button>
+        <Standings records={game.records} playerName={player.name} />
+        {dialogElement}
+      </main>
     )
   }
 
-  // Joined - Ready to start
-  if (canAddPlayers && canStart) {
+  // Started, roles not assigned yet
+  if (!rolesReady) {
     return (
-      <div className="app">
-        <header className="hero centered">
-          <p className="eyebrow">Game id</p>
-          <h1 className="game-code">{gameId}</h1>
-        </header>
-
-        <section className="card ready-card">
-          <div className="ready-indicator">✓</div>
-          <h2>Ready to start!</h2>
-          <p className="player-name-display">{player.name}</p>
-          <p className="muted">All players are in. Anyone can start the game.</p>
-          <div className="player-count-display">
-            <span className="count">{game.playerCount}</span>
-            <span className="label">players</span>
-          </div>
+      <main className="app">
+        <Header gameId={gameId} navigate={navigate} />
+        {noticeMessage}
+        <button
+          className="btn"
+          type="button"
+          onClick={assignRoles}
+          disabled={busyAction === 'assign'}
+        >
+          {busyAction === 'assign' ? 'Assigning…' : 'Assign roles'}
+        </button>
+        <PlayerList players={game.players} playerName={player.name} />
+        <Standings records={game.records} playerName={player.name} />
+        <div className="actions">
           <button
-            className="btn large start-btn"
-            type="button"
-            onClick={startGame}
-            disabled={busyAction === 'start'}
-          >
-            {busyAction === 'start' ? 'Starting…' : 'Start Game'}
-          </button>
-        </section>
-
-        <section className="card">
-          <h2>Players</h2>
-          <p className="muted list-hint">To add someone, have them join with code {gameId.toUpperCase()}.</p>
-          <PlayerList players={game.players} playerName={player.name} onRemove={removePlayer} busy={busyAction === 'remove'} />
-        </section>
-
-        {notice ? <p className="notice">{notice}</p> : null}
-
-        {game.records.length ? (
-          <Standings title="Standings" records={game.records} playerName={player?.name} />
-        ) : null}
-
-        <footer className="footer-nav">
-          <button className="btn ghost" type="button" onClick={() => navigate('/')}>
-            ← Back
-          </button>
-        </footer>
-      </div>
-    )
-  }
-
-  // Game active - waiting for role assignment
-  if (game.state === 'active' && !rolesReady) {
-    return (
-      <div className="app">
-        <header className="hero centered">
-          <p className="eyebrow">Game id</p>
-          <h1 className="game-code">{gameId}</h1>
-        </header>
-
-        <section className="card assign-card">
-          <h2>Game Started</h2>
-          <p className="player-name-display">{player.name}</p>
-          <p className="muted">Assign roles to begin playing.</p>
-          <button
-            className="btn large assign-btn"
-            type="button"
-            onClick={assignRoles}
-            disabled={busyAction === 'assign'}
-          >
-            {busyAction === 'assign' ? 'Assigning…' : 'Assign Roles'}
-          </button>
-          <button
-            className="btn ghost full-width change-players-btn"
+            className="btn secondary"
             type="button"
             onClick={changePlayers}
             disabled={busyAction === 'reopen'}
           >
-            Change Players
+            Change players
           </button>
-        </section>
-
-        <section className="card">
-          <h2>Players ({game.playerCount})</h2>
-          <PlayerList players={game.players} playerName={player.name} />
-        </section>
-
-        {notice ? <p className="notice">{notice}</p> : null}
-
-        <section className="card game-actions-card">
-          {!showEndConfirm ? (
-            <button
-              className="btn large danger full-width"
-              type="button"
-              onClick={() => setShowEndConfirm(true)}
-            >
-              End Game
-            </button>
-          ) : (
-            <div className="assign-confirm">
-              <p className="confirm-text">Are you sure? This will delete the game.</p>
-              <div className="confirm-buttons">
-                <button
-                  className="btn large danger full-width"
-                  type="button"
-                  onClick={() => {
-                    endGame()
-                    setShowEndConfirm(false)
-                  }}
-                  disabled={busyAction === 'end'}
-                >
-                  {busyAction === 'end' ? 'Ending…' : 'End'}
-                </button>
-                <button
-                  className="btn ghost full-width"
-                  type="button"
-                  onClick={() => setShowEndConfirm(false)}
-                  disabled={busyAction === 'end'}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {game.records.length ? (
-          <Standings title="Standings" records={game.records} playerName={player?.name} />
-        ) : null}
-
-        <footer className="footer-nav">
-          <button className="btn ghost" type="button" onClick={() => navigate('/')}>
-            ← Back
+          <button className="btn danger-outline" type="button" onClick={confirmEnd}>
+            End game
           </button>
-        </footer>
-      </div>
+        </div>
+        {dialogElement}
+      </main>
     )
   }
 
-  // Game active - roles assigned, show your role
+  // Round in progress
+  const investigations = getInvestigations(game.events)
+
   return (
-    <div className="app">
-      <header className="hero centered">
-        <h1 className="game-code">{gameId}</h1>
-        <p className="round-label">Round {game.round}</p>
-      </header>
+    <main className="app">
+      <Header gameId={gameId} detail={`Round ${game.round}`} navigate={navigate} />
+      {noticeMessage}
 
-      <section className="card role-card">
-        <p className="player-name-display">{player.name}</p>
-        <div className={`role-reveal ${getRoleClass(revealMessage)}`}>
-          {revealMessage || 'Fetching your role...'}
-        </div>
-      </section>
+      <RoleCard
+        message={revealMessage}
+        visible={roleVisible}
+        onToggle={() => setRoleVisible(!roleVisible)}
+      />
 
-      <section className="card players-compact">
+      <section className="card">
         <h2>Players ({game.playerCount})</h2>
-        <p className="players-line">{game.players.join(', ')}</p>
-        <p className="role-distribution">{getRoleDistribution(game.playerCount)}</p>
-      </section>
-
-      <section className="card view-party-card">
-        <h2>Investigate Party Membership</h2>
-        <div className="view-party-row">
-          <Dropdown
-            value={viewTarget}
-            onChange={setViewTarget}
-            options={otherPlayers.map((name) => ({ value: name, label: name }))}
-            disabled={!otherPlayers.length}
-            placeholder="Select player"
-          />
-          <button
-            className="btn secondary"
-            type="button"
-            onClick={viewParty}
-            disabled={!player?.token || !otherPlayers.length || busyAction === 'view'}
-          >
-            {busyAction === 'view' ? 'Viewing…' : 'View Party'}
-          </button>
-        </div>
-        {viewResult ? (
-          <div className="view-result">
-            <strong>{viewResult.name}'s</strong> party is <strong>{viewResult.party}</strong>
-          </div>
-        ) : null}
-      </section>
-
-      <section className="card winner-card">
-        {pendingWinner ? (
-          <>
-            <p className="confirm-text">
-              {TEAM_NAMES[pendingWinner]} won round {game.round}? Only confirm once the round is over.
-            </p>
-            <div className="winner-buttons">
-              <button
-                className="btn"
-                type="button"
-                onClick={recordWinner}
-                disabled={busyAction === 'result'}
-              >
-                {busyAction === 'result' ? 'Saving…' : 'Confirm'}
-              </button>
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={() => setPendingWinner('')}
-                disabled={busyAction === 'result'}
-              >
-                Cancel
-              </button>
-            </div>
-          </>
-        ) : game.roundWinner && !editingWinner ? (
-          <>
-            <h2>{TEAM_NAMES[game.roundWinner]} won round {game.round}</h2>
-            <button className="btn ghost" type="button" onClick={() => setEditingWinner(true)}>
-              Change
-            </button>
-          </>
-        ) : (
-          <>
-            <h2>Who won round {game.round}?</h2>
-            <div className="winner-buttons">
-              {Object.entries(TEAM_NAMES).map(([team, label]) => (
-                <button
-                  key={team}
-                  className={`btn ${team}`}
-                  type="button"
-                  onClick={() => setPendingWinner(team)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </section>
-
-      {game.records.length ? (
-        <Standings title="Standings" records={game.records} playerName={player.name} />
-      ) : null}
-
-      <section className="card game-actions-card">
-        {!showAssignConfirm ? (
-          <button
-            className="btn large full-width"
-            type="button"
-            onClick={() => setShowAssignConfirm(true)}
-          >
-            New Round
-          </button>
-        ) : (
-          <div className="assign-confirm">
-            <p className="confirm-text">
-              {game.roundWinner
-                ? 'Ready to assign new roles? This will end the round.'
-                : `No winner recorded for round ${game.round}, so it won't count. Assign new roles anyway?`}
-            </p>
-            <div className="confirm-buttons">
-              <button
-                className="btn large full-width"
-                type="button"
-                onClick={() => {
-                  assignRoles()
-                  setShowAssignConfirm(false)
-                }}
-                disabled={busyAction === 'assign'}
-              >
-                {busyAction === 'assign' ? 'Assigning…' : 'Assign'}
-              </button>
-              <button
-                className="btn ghost full-width"
-                type="button"
-                onClick={() => setShowAssignConfirm(false)}
-                disabled={busyAction === 'assign'}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-        {!showEndConfirm ? (
-          <button
-            className="btn large danger full-width"
-            type="button"
-            onClick={() => setShowEndConfirm(true)}
-          >
-            End Game
-          </button>
-        ) : (
-          <div className="assign-confirm">
-            <p className="confirm-text">
-              {game.roundWinner
-                ? 'Are you sure? This will delete the game.'
-                : `No winner recorded for round ${game.round}, so it won't count. End and delete the game anyway?`}
-            </p>
-            <div className="confirm-buttons">
-              <button
-                className="btn large danger full-width"
-                type="button"
-                onClick={() => {
-                  endGame()
-                  setShowEndConfirm(false)
-                }}
-                disabled={busyAction === 'end'}
-              >
-                {busyAction === 'end' ? 'Ending…' : 'End'}
-              </button>
-              <button
-                className="btn ghost full-width"
-                type="button"
-                onClick={() => setShowEndConfirm(false)}
-                disabled={busyAction === 'end'}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-        <div className="change-players">
-          {!showPlayersConfirm ? (
-            <button
-              className="btn ghost full-width"
-              type="button"
-              onClick={() => setShowPlayersConfirm(true)}
-            >
-              Change Players
-            </button>
-          ) : (
-            <div className="assign-confirm">
-              <p className="confirm-text">
-                {game.roundWinner
-                  ? 'End the round and change players? Records are kept.'
-                  : `No winner recorded for round ${game.round}, so it won't count. End the round and change players anyway?`}
-              </p>
-              <div className="confirm-buttons">
-                <button
-                  className="btn full-width"
-                  type="button"
-                  onClick={changePlayers}
-                  disabled={busyAction === 'reopen'}
-                >
-                  {busyAction === 'reopen' ? 'Opening…' : 'End round'}
-                </button>
-                <button
-                  className="btn ghost full-width"
-                  type="button"
-                  onClick={() => setShowPlayersConfirm(false)}
-                  disabled={busyAction === 'reopen'}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+        <p>{game.players.join(', ')}</p>
+        <p className="muted">{getRoleDistribution(game.playerCount)}</p>
       </section>
 
       <section className="card">
-        <h2>Activity</h2>
-        {game.events?.length ? (
-          <ul className="activity-list">
-            {game.events.map((event) => (
-              <li key={event.id}>{event.message}</li>
+        <h2 id="investigate-label">Investigate party</h2>
+        <div className="row">
+          <select
+            aria-labelledby="investigate-label"
+            value={viewTarget}
+            onChange={(event) => {
+              setViewTarget(event.target.value)
+              setViewResult(null)
+            }}
+          >
+            {otherPlayers.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
             ))}
-          </ul>
-        ) : (
-          <p className="muted">No activity yet.</p>
-        )}
+          </select>
+          <button
+            className="btn secondary"
+            type="button"
+            onClick={() =>
+              setDialog({
+                title: `View ${viewTarget}'s party?`,
+                body: 'Everyone will be notified.',
+                confirmLabel: 'View',
+                onConfirm: viewParty,
+              })
+            }
+            disabled={!viewTarget || busyAction === 'view'}
+          >
+            View
+          </button>
+        </div>
+        {viewResult ? (
+          <p className={`result ${viewResult.party}`} role="status">
+            {viewResult.name}: <span className="capitalize">{viewResult.party}</span>
+          </p>
+        ) : null}
+        {investigations.map((event) => (
+          <p key={event.id} className="muted">
+            {event.message}
+          </p>
+        ))}
       </section>
 
-      {notice ? <p className="notice">{notice}</p> : null}
-    </div>
+      <section className="card">
+        <h2>Round winner</h2>
+        <div className="segmented" role="group" aria-label="Round winner">
+          {Object.entries(TEAM_NAMES).map(([team, label]) => (
+            <button
+              key={team}
+              className={team}
+              type="button"
+              aria-pressed={game.roundWinner === team}
+              disabled={busyAction === 'result'}
+              onClick={() =>
+                game.roundWinner !== team &&
+                setDialog({
+                  title: `${label} won round ${game.round}?`,
+                  body: 'This reveals teams in the standings.',
+                  confirmLabel: 'Confirm',
+                  onConfirm: () => recordWinner(team),
+                })
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <Standings records={game.records} playerName={player.name} />
+
+      <div className="actions">
+        <button
+          className="btn wide"
+          type="button"
+          disabled={busyAction === 'assign'}
+          onClick={() =>
+            setDialog({
+              title: 'Start a new round?',
+              body: uncounted,
+              confirmLabel: 'New round',
+              onConfirm: assignRoles,
+            })
+          }
+        >
+          {busyAction === 'assign' ? 'Assigning…' : 'New round'}
+        </button>
+        <button
+          className="btn secondary"
+          type="button"
+          disabled={busyAction === 'reopen'}
+          onClick={() =>
+            setDialog({
+              title: 'Change players?',
+              body: `This ends the round. ${uncounted}`.trim(),
+              confirmLabel: 'End round',
+              onConfirm: changePlayers,
+            })
+          }
+        >
+          Change players
+        </button>
+        <button
+          className="btn danger-outline"
+          type="button"
+          onClick={confirmEnd}
+          disabled={busyAction === 'end'}
+        >
+          End game
+        </button>
+      </div>
+      {dialogElement}
+    </main>
   )
 }
 
-const getRoleClass = (message) => {
-  if (!message) return ''
-  const lower = message.toLowerCase()
-  if (lower.includes('liberal')) return 'liberal'
-  if (lower.includes('hitler')) return 'hitler'
-  if (lower.includes('fascist')) return 'fascist'
-  return ''
+// Returns the party investigations made since roles were last assigned.
+const getInvestigations = (events) => {
+  const start = events.findLastIndex((event) => event.message.endsWith('roles assigned.'))
+  return events.slice(start + 1).filter((event) => event.message.endsWith('was viewed.'))
 }
 
 const getRoleDistribution = (count) => {
   const distributions = {
-    5: '3 Liberal, 1 Fascist, 1 Hitler. Hitler knows.',
-    6: '4 Liberal, 1 Fascist, 1 Hitler. Hitler knows.',
-    7: '4 Liberal, 2 Fascist, 1 Hitler. Hitler doesn\'t know.',
-    8: '5 Liberal, 2 Fascist, 1 Hitler. Hitler doesn\'t know.',
-    9: '5 Liberal, 3 Fascist, 1 Hitler. Hitler doesn\'t know.',
-    10: '6 Liberal, 3 Fascist, 1 Hitler. Hitler doesn\'t know.',
+    5: '3 Liberals, 1 Fascist, 1 Hitler (knows team)',
+    6: '4 Liberals, 1 Fascist, 1 Hitler (knows team)',
+    7: '4 Liberals, 2 Fascists, 1 Hitler (doesn’t know team)',
+    8: '5 Liberals, 2 Fascists, 1 Hitler (doesn’t know team)',
+    9: '5 Liberals, 3 Fascists, 1 Hitler (doesn’t know team)',
+    10: '6 Liberals, 3 Fascists, 1 Hitler (doesn’t know team)',
   }
   return distributions[count] || ''
 }
