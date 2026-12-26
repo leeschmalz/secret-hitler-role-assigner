@@ -167,12 +167,14 @@ const normalizeGame = (data) => {
 
   const players = Array.isArray(data.players) ? data.players : []
   const events = Array.isArray(data.events) ? data.events : []
+  const records = Array.isArray(data.records) ? data.records : []
   const playerCount = Number.isFinite(data.playerCount) ? data.playerCount : players.length
 
   return {
     ...data,
     players,
     events,
+    records,
     playerCount,
   }
 }
@@ -203,6 +205,32 @@ const clearStoredPlayer = (gameId) => {
   }
   window.localStorage.removeItem(`shra:${gameId}`)
 }
+
+const TEAM_NAMES = { liberal: 'Liberals', fascist: 'Fascists' }
+
+const Standings = ({ title, records, playerName }) => (
+  <section className="card">
+    <h2>{title}</h2>
+    <table className="standings">
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col">Wins</th>
+          <th scope="col">Losses</th>
+        </tr>
+      </thead>
+      <tbody>
+        {records.map(({ name, wins, losses }) => (
+          <tr key={name} className={name === playerName ? 'you' : ''}>
+            <td>{name}</td>
+            <td>{wins}</td>
+            <td>{losses}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+)
 
 const Home = ({ navigate }) => {
   const [mode, setMode] = useState('create')
@@ -303,6 +331,8 @@ const Game = ({ gameId, navigate }) => {
   const [justJoined, setJustJoined] = useState(false)
   const [showAssignConfirm, setShowAssignConfirm] = useState(false)
   const [showEndConfirm, setShowEndConfirm] = useState(false)
+  const [pendingWinner, setPendingWinner] = useState('')
+  const [editingWinner, setEditingWinner] = useState(false)
   const seenEventIds = useRef(new Set())
   const initialLoadDone = useRef(false)
 
@@ -321,6 +351,12 @@ const Game = ({ gameId, navigate }) => {
     seenEventIds.current = new Set()
     initialLoadDone.current = false
   }, [gameId])
+
+  // Reset the winner picker when a new round starts
+  useEffect(() => {
+    setPendingWinner('')
+    setEditingWinner(false)
+  }, [gameId, game?.round])
 
   // Play ding sound when party membership is viewed
   useEffect(() => {
@@ -590,6 +626,16 @@ const Game = ({ gameId, navigate }) => {
       setViewResult(data)
     })
 
+  const recordWinner = () =>
+    runAction('result', async () => {
+      await request(`/api/games/${gameId}/result`, {
+        method: 'POST',
+        body: JSON.stringify({ token: player.token, winner: pendingWinner, round: game.round }),
+      })
+      setPendingWinner('')
+      setEditingWinner(false)
+    })
+
   const endGame = async () => {
     setBusyAction('end')
     setNotice('')
@@ -597,7 +643,11 @@ const Game = ({ gameId, navigate }) => {
     try {
       await request(`/api/games/${gameId}/end`, { method: 'POST' })
       clearStoredPlayer(gameId)
-      navigate('/')
+      if (game?.records.length) {
+        setError('Game not found.')
+      } else {
+        navigate('/')
+      }
     } catch (err) {
       setNotice(err.message)
       setBusyAction('')
@@ -608,6 +658,24 @@ const Game = ({ gameId, navigate }) => {
     return (
       <div className="app">
         <p className="muted">Loading game…</p>
+      </div>
+    )
+  }
+
+  // Game was ended - keep the final standings on screen
+  if (error === 'Game not found.' && game?.id === gameId && game.records.length) {
+    return (
+      <div className="app">
+        <header className="hero centered">
+          <p className="eyebrow">Game over</p>
+          <h1 className="game-code">{gameId}</h1>
+        </header>
+        <Standings title="Final standings" records={game.records} playerName={player?.name} />
+        <footer className="footer-nav">
+          <button className="btn" type="button" onClick={() => navigate('/')}>
+            Back home
+          </button>
+        </footer>
       </div>
     )
   }
@@ -920,6 +988,61 @@ const Game = ({ gameId, navigate }) => {
         ) : null}
       </section>
 
+      <section className="card winner-card">
+        {pendingWinner ? (
+          <>
+            <p className="confirm-text">
+              {TEAM_NAMES[pendingWinner]} won round {game.round}? Only confirm once the round is over.
+            </p>
+            <div className="winner-buttons">
+              <button
+                className="btn"
+                type="button"
+                onClick={recordWinner}
+                disabled={busyAction === 'result'}
+              >
+                {busyAction === 'result' ? 'Saving…' : 'Confirm'}
+              </button>
+              <button
+                className="btn ghost"
+                type="button"
+                onClick={() => setPendingWinner('')}
+                disabled={busyAction === 'result'}
+              >
+                Cancel
+              </button>
+            </div>
+          </>
+        ) : game.roundWinner && !editingWinner ? (
+          <>
+            <h2>{TEAM_NAMES[game.roundWinner]} won round {game.round}</h2>
+            <button className="btn ghost" type="button" onClick={() => setEditingWinner(true)}>
+              Change
+            </button>
+          </>
+        ) : (
+          <>
+            <h2>Who won round {game.round}?</h2>
+            <div className="winner-buttons">
+              {Object.entries(TEAM_NAMES).map(([team, label]) => (
+                <button
+                  key={team}
+                  className={`btn ${team}`}
+                  type="button"
+                  onClick={() => setPendingWinner(team)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {game.records.length ? (
+        <Standings title="Standings" records={game.records} playerName={player.name} />
+      ) : null}
+
       <section className="card game-actions-card">
         {!showAssignConfirm ? (
           <button
@@ -931,7 +1054,11 @@ const Game = ({ gameId, navigate }) => {
           </button>
         ) : (
           <div className="assign-confirm">
-            <p className="confirm-text">Ready to assign new roles? This will end the round.</p>
+            <p className="confirm-text">
+              {game.roundWinner
+                ? 'Ready to assign new roles? This will end the round.'
+                : `No winner recorded for round ${game.round}, so it won't count. Assign new roles anyway?`}
+            </p>
             <div className="confirm-buttons">
               <button
                 className="btn large full-width"
@@ -965,7 +1092,11 @@ const Game = ({ gameId, navigate }) => {
           </button>
         ) : (
           <div className="assign-confirm">
-            <p className="confirm-text">Are you sure? This will delete the game.</p>
+            <p className="confirm-text">
+              {game.roundWinner
+                ? 'Are you sure? This will delete the game.'
+                : `No winner recorded for round ${game.round}, so it won't count. End and delete the game anyway?`}
+            </p>
             <div className="confirm-buttons">
               <button
                 className="btn large danger full-width"

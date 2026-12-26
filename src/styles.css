@@ -509,6 +509,55 @@ h3 {
   overflow-anchor: none;
 }
 
+.winner-card {
+  text-align: center;
+  overflow-anchor: none;
+}
+
+.winner-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.btn.liberal {
+  background: var(--liberal);
+  color: #fff;
+}
+
+.btn.fascist {
+  background: var(--fascist);
+  color: #fff;
+}
+
+.standings {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.standings th {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.standings th,
+.standings td {
+  padding: 0.45rem 0.75rem;
+  text-align: right;
+}
+
+.standings th:first-child,
+.standings td:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.standings tr.you {
+  background: rgba(232, 165, 75, 0.1);
+}
+
 .players-compact {
   text-align: center;
 }

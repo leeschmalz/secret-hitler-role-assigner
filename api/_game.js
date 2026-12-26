@@ -93,3 +93,30 @@ export const buildRoleMessage = (playerName, players) => {
 
   return `You are ${role}.${list ? ' ' + list : ''}`
 }
+
+export const resultEventId = (gameId, round) => `result:${gameId}:${round}`
+
+export const isResultEvent = (event) => event.id.startsWith('result:')
+
+// Serializes a round's winner and each player's party for storage in events.message.
+export const buildResult = (round, winner, players) =>
+  JSON.stringify({
+    round,
+    winner,
+    parties: players.map((player) => [player.name, getParty(player.role)]),
+  })
+
+export const formatResult = ({ round, winner }) =>
+  `Round ${round}: ${winner === 'liberal' ? 'Liberals' : 'Fascists'} won.`
+
+// Tallies wins and losses per player, best record first.
+export const buildRecords = (names, results) =>
+  names
+    .map((name) => {
+      const outcomes = results.flatMap(({ winner, parties }) =>
+        parties.filter(([player]) => player === name).map(([, party]) => party === winner)
+      )
+      const wins = outcomes.filter(Boolean).length
+      return { name, wins, losses: outcomes.length - wins }
+    })
+    .sort((a, b) => b.wins - a.wins || a.losses - b.losses)

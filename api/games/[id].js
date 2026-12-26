@@ -1,6 +1,12 @@
 import { sql } from '../_db.js'
 import { json, methodNotAllowed } from '../_http.js'
-import { GAME_ID_RE, normalizeState } from '../_game.js'
+import {
+  GAME_ID_RE,
+  buildRecords,
+  formatResult,
+  isResultEvent,
+  normalizeState,
+} from '../_game.js'
 
 const getRequestId = (req) => req.headers['x-vercel-id'] || req.headers['x-request-id'] || ''
 
@@ -52,11 +58,18 @@ export default async function handler(req, res) {
       limit 6
     `
 
+    const resultRows = await sql`
+      select message
+      from events
+      where game_id = ${gameId} and id like 'result:%'
+    `
+    const results = resultRows.map((row) => JSON.parse(row.message))
+
     const eventList = [...events]
       .reverse()
       .map((event) => ({
         id: event.id,
-        message: event.message,
+        message: isResultEvent(event) ? formatResult(JSON.parse(event.message)) : event.message,
         createdAt: event.created_at,
       }))
 
@@ -78,6 +91,8 @@ export default async function handler(req, res) {
       players: players.map((player) => player.name),
       playerCount: players.length,
       events: eventList,
+      roundWinner: results.find((result) => result.round === game.round)?.winner ?? null,
+      records: results.length ? buildRecords(players.map((player) => player.name), results) : [],
     })
   } catch (error) {
     console.error('Fetch game failed', {
