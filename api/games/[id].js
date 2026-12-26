@@ -37,7 +37,12 @@ export default async function handler(req, res) {
   })
 
   try {
-    const games = await sql`select id, state, round from games where id = ${gameId}`
+    const games = await sql`
+      select id, state, round,
+        exists (select 1 from players where game_id = games.id and role <> '') as roles_assigned
+      from games
+      where id = ${gameId}
+    `
     if (!games.length) {
       console.warn('[games] fetch not found', { requestId, gameId })
       return json(res, 404, { error: 'Game not found.' })
@@ -88,6 +93,7 @@ export default async function handler(req, res) {
       id: game.id,
       state: normalizedState,
       round: game.round,
+      rolesAssigned: game.roles_assigned,
       players: players.map((player) => player.name),
       playerCount: players.length,
       events: eventList,

@@ -109,14 +109,22 @@ export const buildResult = (round, winner, players) =>
 export const formatResult = ({ round, winner }) =>
   `Round ${round}: ${winner === 'liberal' ? 'Liberals' : 'Fascists'} won.`
 
-// Tallies wins and losses per player, best record first.
-export const buildRecords = (names, results) =>
-  names
-    .map((name) => {
-      const outcomes = results.flatMap(({ winner, parties }) =>
-        parties.filter(([player]) => player === name).map(([, party]) => party === winner)
-      )
-      const wins = outcomes.filter(Boolean).length
-      return { name, wins, losses: outcomes.length - wins }
-    })
-    .sort((a, b) => b.wins - a.wins || a.losses - b.losses)
+// Tallies wins and losses per player, best record first. Includes players who left;
+// a returning player is matched to their record by name.
+export const buildRecords = (names, results) => {
+  const records = new Map(
+    names.map((name) => [nameKey(name), { name, wins: 0, losses: 0, left: false }])
+  )
+
+  for (const { winner, parties } of results) {
+    for (const [name, party] of parties) {
+      const key = nameKey(name)
+      if (!records.has(key)) {
+        records.set(key, { name, wins: 0, losses: 0, left: true })
+      }
+      records.get(key)[party === winner ? 'wins' : 'losses'] += 1
+    }
+  }
+
+  return [...records.values()].sort((a, b) => b.wins - a.wins || a.losses - b.losses)
+}

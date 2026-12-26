@@ -467,6 +467,47 @@ h3 {
   background: rgba(232, 165, 75, 0.1);
 }
 
+.player-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-btn {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.list-btn.danger {
+  background: var(--fascist);
+  color: #fff;
+}
+
+.muted.list-hint {
+  margin-bottom: 0.75rem;
+}
+
+.left-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.change-players {
+  grid-column: 1 / -1;
+}
+
+.change-players-btn {
+  margin-top: 0.75rem;
+}
+
 .you-badge {
   font-size: 0.65rem;
   text-transform: uppercase;

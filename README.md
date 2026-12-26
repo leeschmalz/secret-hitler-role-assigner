@@ -10,7 +10,7 @@ The game is typically played by passing out brown envelopes with cards inside th
 1. The eye closing and opening process gets tedious and annoying when playing many rounds.
 2. The brown envelopes are made out of paper and inevitably get creased or wet in memorable ways, making it harder to keep roles a secret, and often requiring players to hide their envelope.
 
-This application handles all role management. Each player joins a shared session that allows them to see their own role, see their teammates roles when applicable, and use presidential powers. After each round, anyone can record which team won, and the app keeps every player's wins and losses until the game is ended.
+This application handles all role management. Each player joins a shared session that allows them to see their own role, see their teammates roles when applicable, and use presidential powers. After each round, anyone can record which team won, and the app keeps every player's wins and losses until the game is ended. Use Change Players between rounds to add or remove people without losing records.
 
 ## Setup
 

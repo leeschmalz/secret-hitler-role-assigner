@@ -42,16 +42,18 @@ export default async function handler(req, res) {
       `
     )
 
-    await Promise.all(updates)
+    // Roles and round change together so clients never see new roles on the old round.
+    const outcome = await sql.transaction([
+      ...updates,
+      sql`
+        update games
+        set round = round + 1, updated_at = now()
+        where id = ${gameId}
+        returning round
+      `,
+    ])
 
-    const rounds = await sql`
-      update games
-      set round = round + 1, updated_at = now()
-      where id = ${gameId}
-      returning round
-    `
-
-    const round = rounds[0]?.round ?? 0
+    const round = outcome.at(-1)[0]?.round ?? 0
     await sql`
       insert into events (id, game_id, message)
       values (${randomId()}, ${gameId}, ${`Round ${round}: roles assigned.`})
