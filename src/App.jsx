@@ -3,7 +3,7 @@ import DevPanel from './DevPanel'
 
 const MIN_PLAYERS = 5
 const MAX_PLAYERS = 10
-const GAME_ID_RE = /^[a-z]{5}$/
+const GAME_ID_RE = /^[a-z]{3}$/
 const POLL_INTERVAL = 2500
 
 // Web Audio API ding sound generator
@@ -316,6 +316,8 @@ const Home = ({ navigate }) => {
     setError('')
     try {
       const data = await request('/api/games', { method: 'POST' })
+      // Drop any saved player from an earlier game that used the same code
+      clearStoredPlayer(data.id)
       navigate(`/g/${data.id}`)
     } catch (err) {
       setError(err.message)
@@ -328,7 +330,7 @@ const Home = ({ navigate }) => {
     event.preventDefault()
     const cleaned = gameId.trim().toLowerCase()
     if (!GAME_ID_RE.test(cleaned)) {
-      setError('Enter a 5-letter game code.')
+      setError('Enter a 3-letter game code.')
       return
     }
     navigate(`/g/${cleaned}`)
@@ -351,7 +353,7 @@ const Home = ({ navigate }) => {
             type="text"
             value={gameId}
             onChange={(event) => setGameId(event.target.value)}
-            maxLength={5}
+            maxLength={3}
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
@@ -1040,7 +1042,7 @@ const getRoleDistribution = (count) => {
 export default function App() {
   const { path, navigate } = useRoute()
 
-  const match = path.match(/^\/g\/([a-z]{5})$/)
+  const match = path.match(/^\/g\/([a-z]{3}|[a-z]{5})$/)
   const gameId = match ? match[1] : null
 
   return (

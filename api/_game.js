@@ -2,7 +2,9 @@ import { randomBytes, randomUUID } from 'node:crypto'
 
 export const MIN_PLAYERS = 5
 export const MAX_PLAYERS = 10
-export const GAME_ID_RE = /^[a-z]{5}$/
+// New codes have 3 letters; 5-letter codes are still accepted for existing games.
+export const GAME_ID_LENGTH = 3
+export const GAME_ID_RE = /^([a-z]{3}|[a-z]{5})$/
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
 const ROLE_MAP = {
@@ -61,9 +63,9 @@ export const canAddPlayers = (state) => {
 }
 
 export const randomGameId = () => {
-  const bytes = randomBytes(5)
+  const bytes = randomBytes(GAME_ID_LENGTH)
   let value = ''
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < GAME_ID_LENGTH; i += 1) {
     value += LETTERS[bytes[i] % LETTERS.length]
   }
   return value
